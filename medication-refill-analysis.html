@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medication Refill Trend Analysis - OPD Drive-Through</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-800">
+    <!-- Header -->
+    <header class="bg-white/10 backdrop-blur-lg border-b border-white/20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-green-400 to-blue-500 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">Medication Refill Analysis</h1>
+                        <p class="text-sm text-white/60">OPD Drive-Through Collection Point</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span class="text-white/80 text-sm" id="currentDateTime"></span>
+                    <button onclick="refreshData()" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition duration-300 flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Summary Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- Today's Refills -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-white/60 text-sm">Today's Refills</p>
+                        <p class="text-3xl font-bold text-white mt-1" id="todayRefills">0</p>
+                        <p class="text-green-400 text-sm mt-1" id="todayRefillsChange">+0% from yesterday</p>
+                    </div>
+                    <div class="w-12 h-12 bg-green-500/20 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pending Queue -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-white/60 text-sm">Pending in Queue</p>
+                        <p class="text-3xl font-bold text-white mt-1" id="pendingQueue">0</p>
+                        <p class="text-yellow-400 text-sm mt-1" id="avgWaitTime">Avg wait: 0 min</p>
+                    </div>
+                    <div class="w-12 h-12 bg-yellow-500/20 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peak Hour -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-white/60 text-sm">Peak Hour Today</p>
+                        <p class="text-3xl font-bold text-white mt-1" id="peakHour">--</p>
+                        <p class="text-blue-400 text-sm mt-1" id="peakHourCount">0 refills</p>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Monthly Total -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-white/60 text-sm">Monthly Total</p>
+                        <p class="text-3xl font-bold text-white mt-1" id="monthlyTotal">0</p>
+                        <p class="text-purple-400 text-sm mt-1" id="monthlyChange">+0% from last month</p>
+                    </div>
+                    <div class="w-12 h-12 bg-purple-500/20 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- Daily Trend Chart -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <h3 class="text-lg font-semibold text-white mb-4">Daily Refill Trend (Last 7 Days)</h3>
+                <canvas id="dailyTrendChart" height="200"></canvas>
+            </div>
+
+            <!-- Hourly Distribution Chart -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <h3 class="text-lg font-semibold text-white mb-4">Hourly Distribution Today</h3>
+                <canvas id="hourlyChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Top Medications -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <h3 class="text-lg font-semibold text-white mb-4">Top Medications Refilled</h3>
+                <div class="space-y-4" id="topMedications">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Medication Category Breakdown -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <h3 class="text-lg font-semibold text-white mb-4">Category Breakdown</h3>
+                <canvas id="categoryChart" height="220"></canvas>
+            </div>
+
+            <!-- Queue Status -->
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+                <h3 class="text-lg font-semibold text-white mb-4">Current Queue Status</h3>
+                <div class="space-y-3" id="queueStatus">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Refills Table -->
+        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-white">Recent Refill Records</h3>
+                <div class="flex items-center space-x-2">
+                    <input type="text" id="searchInput" placeholder="Search patient or medication..."
+                        class="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <select id="filterStatus" class="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">All Status</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Pending</option>
+                        <option value="ready">Ready for Pickup</option>
+                    </select>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="text-left text-white/60 border-b border-white/20">
+                            <th class="pb-3 font-medium">Queue #</th>
+                            <th class="pb-3 font-medium">Patient ID</th>
+                            <th class="pb-3 font-medium">Medication</th>
+                            <th class="pb-3 font-medium">Quantity</th>
+                            <th class="pb-3 font-medium">Time</th>
+                            <th class="pb-3 font-medium">Status</th>
+                            <th class="pb-3 font-medium">Wait Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="refillsTableBody" class="text-white">
+                        <!-- Populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Analysis Insights -->
+        <div class="mt-8 bg-gradient-to-r from-blue-500/20 to-purple-500/20 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+            <h3 class="text-lg font-semibold text-white mb-4 flex items-center">
+                <svg class="w-5 h-5 mr-2 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                </svg>
+                Analysis Insights
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="insightsContainer">
+                <!-- Populated by JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Mock Data Generation
+        const medicationCategories = {
+            'Cardiovascular': ['Amlodipine', 'Metoprolol', 'Lisinopril', 'Atorvastatin', 'Losartan'],
+            'Diabetes': ['Metformin', 'Glipizide', 'Insulin Glargine', 'Sitagliptin', 'Empagliflozin'],
+            'Respiratory': ['Salbutamol', 'Fluticasone', 'Montelukast', 'Tiotropium', 'Budesonide'],
+            'Pain Management': ['Paracetamol', 'Ibuprofen', 'Tramadol', 'Naproxen', 'Celecoxib'],
+            'Antibiotics': ['Amoxicillin', 'Azithromycin', 'Ciprofloxacin', 'Cephalexin', 'Doxycycline'],
+            'Mental Health': ['Sertraline', 'Escitalopram', 'Alprazolam', 'Quetiapine', 'Risperidone']
+        };
+
+        const statusColors = {
+            'completed': 'bg-green-500/20 text-green-400',
+            'pending': 'bg-yellow-500/20 text-yellow-400',
+            'ready': 'bg-blue-500/20 text-blue-400'
+        };
+
+        // Generate mock refill data
+        function generateMockData() {
+            const refills = [];
+            const now = new Date();
+
+            // Generate data for last 7 days
+            for (let day = 6; day >= 0; day--) {
+                const date = new Date(now);
+                date.setDate(date.getDate() - day);
+
+                // Random number of refills per day (50-150)
+                const dailyCount = Math.floor(Math.random() * 100) + 50;
+
+                for (let i = 0; i < dailyCount; i++) {
+                    const category = Object.keys(medicationCategories)[Math.floor(Math.random() * Object.keys(medicationCategories).length)];
+                    const medications = medicationCategories[category];
+                    const medication = medications[Math.floor(Math.random() * medications.length)];
+
+                    const hour = Math.floor(Math.random() * 10) + 8; // 8 AM to 6 PM
+                    const minute = Math.floor(Math.random() * 60);
+
+                    const refillDate = new Date(date);
+                    refillDate.setHours(hour, minute, 0, 0);
+
+                    let status = 'completed';
+                    if (day === 0) {
+                        const rand = Math.random();
+                        if (rand < 0.15) status = 'pending';
+                        else if (rand < 0.30) status = 'ready';
+                    }
+
+                    refills.push({
+                        id: `Q${String(refills.length + 1).padStart(4, '0')}`,
+                        patientId: `P${String(Math.floor(Math.random() * 9000) + 1000).padStart(5, '0')}`,
+                        medication: medication,
+                        category: category,
+                        quantity: Math.floor(Math.random() * 3) + 1,
+                        timestamp: refillDate,
+                        status: status,
+                        waitTime: Math.floor(Math.random() * 20) + 5
+                    });
+                }
+            }
+
+            return refills.sort((a, b) => b.timestamp - a.timestamp);
+        }
+
+        let allRefills = generateMockData();
+
+        // Update DateTime
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('currentDateTime').textContent = now.toLocaleString('en-US', {
+                weekday: 'short',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Calculate statistics
+        function calculateStats() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            const todayRefills = allRefills.filter(r => r.timestamp >= today);
+            const yesterdayRefills = allRefills.filter(r => r.timestamp >= yesterday && r.timestamp < today);
+
+            const todayCount = todayRefills.length;
+            const yesterdayCount = yesterdayRefills.length;
+            const changePercent = yesterdayCount > 0 ? Math.round(((todayCount - yesterdayCount) / yesterdayCount) * 100) : 0;
+
+            document.getElementById('todayRefills').textContent = todayCount;
+            document.getElementById('todayRefillsChange').textContent = `${changePercent >= 0 ? '+' : ''}${changePercent}% from yesterday`;
+            document.getElementById('todayRefillsChange').className = changePercent >= 0 ? 'text-green-400 text-sm mt-1' : 'text-red-400 text-sm mt-1';
+
+            // Pending queue
+            const pending = todayRefills.filter(r => r.status === 'pending' || r.status === 'ready');
+            document.getElementById('pendingQueue').textContent = pending.length;
+            const avgWait = pending.length > 0 ? Math.round(pending.reduce((sum, r) => sum + r.waitTime, 0) / pending.length) : 0;
+            document.getElementById('avgWaitTime').textContent = `Avg wait: ${avgWait} min`;
+
+            // Peak hour
+            const hourCounts = {};
+            todayRefills.forEach(r => {
+                const hour = r.timestamp.getHours();
+                hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+            });
+
+            let peakHour = '--';
+            let peakCount = 0;
+            Object.entries(hourCounts).forEach(([hour, count]) => {
+                if (count > peakCount) {
+                    peakCount = count;
+                    peakHour = `${hour}:00`;
+                }
+            });
+
+            document.getElementById('peakHour').textContent = peakHour;
+            document.getElementById('peakHourCount').textContent = `${peakCount} refills`;
+
+            // Monthly total
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+            const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+
+            const monthlyTotal = allRefills.filter(r => r.timestamp >= monthStart).length;
+            const lastMonthTotal = allRefills.filter(r => r.timestamp >= lastMonthStart && r.timestamp <= lastMonthEnd).length;
+            const monthlyChange = lastMonthTotal > 0 ? Math.round(((monthlyTotal - lastMonthTotal) / lastMonthTotal) * 100) : 0;
+
+            document.getElementById('monthlyTotal').textContent = monthlyTotal;
+            document.getElementById('monthlyChange').textContent = `${monthlyChange >= 0 ? '+' : ''}${monthlyChange}% from last month`;
+        }
+
+        // Create daily trend chart
+        function createDailyTrendChart() {
+            const ctx = document.getElementById('dailyTrendChart').getContext('2d');
+            const now = new Date();
+
+            const labels = [];
+            const data = [];
+
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(now);
+                date.setDate(date.getDate() - i);
+                const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+                const dayEnd = new Date(dayStart);
+                dayEnd.setDate(dayEnd.getDate() + 1);
+
+                labels.push(date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
+                data.push(allRefills.filter(r => r.timestamp >= dayStart && r.timestamp < dayEnd).length);
+            }
+
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Refills',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#3b82f6',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.6)' }
+                        },
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.6)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Create hourly distribution chart
+        function createHourlyChart() {
+            const ctx = document.getElementById('hourlyChart').getContext('2d');
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayRefills = allRefills.filter(r => r.timestamp >= today);
+
+            const hourCounts = Array(24).fill(0);
+            todayRefills.forEach(r => {
+                hourCounts[r.timestamp.getHours()]++;
+            });
+
+            const labels = [];
+            const data = [];
+            for (let i = 8; i <= 18; i++) {
+                labels.push(`${i}:00`);
+                data.push(hourCounts[i]);
+            }
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Refills',
+                        data: data,
+                        backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                        borderColor: '#10b981',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.6)' }
+                        },
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.6)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Create category chart
+        function createCategoryChart() {
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayRefills = allRefills.filter(r => r.timestamp >= today);
+
+            const categoryCounts = {};
+            todayRefills.forEach(r => {
+                categoryCounts[r.category] = (categoryCounts[r.category] || 0) + 1;
+            });
+
+            const colors = [
+                '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'
+            ];
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(categoryCounts),
+                    datasets: [{
+                        data: Object.values(categoryCounts),
+                        backgroundColor: colors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: 'rgba(255, 255, 255, 0.8)',
+                                padding: 10,
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Populate top medications
+        function populateTopMedications() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayRefills = allRefills.filter(r => r.timestamp >= today);
+
+            const medCounts = {};
+            todayRefills.forEach(r => {
+                medCounts[r.medication] = (medCounts[r.medication] || 0) + 1;
+            });
+
+            const sorted = Object.entries(medCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5);
+
+            const maxCount = sorted[0] ? sorted[0][1] : 1;
+
+            const container = document.getElementById('topMedications');
+            container.innerHTML = sorted.map(([med, count], index) => `
+                <div class="flex items-center">
+                    <span class="text-white/60 text-sm w-6">${index + 1}.</span>
+                    <div class="flex-1">
+                        <div class="flex justify-between mb-1">
+                            <span class="text-white text-sm">${med}</span>
+                            <span class="text-white/60 text-sm">${count}</span>
+                        </div>
+                        <div class="w-full bg-white/10 rounded-full h-2">
+                            <div class="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full" style="width: ${(count / maxCount) * 100}%"></div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Populate queue status
+        function populateQueueStatus() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayRefills = allRefills.filter(r => r.timestamp >= today);
+
+            const statuses = {
+                'completed': todayRefills.filter(r => r.status === 'completed').length,
+                'ready': todayRefills.filter(r => r.status === 'ready').length,
+                'pending': todayRefills.filter(r => r.status === 'pending').length
+            };
+
+            const total = Object.values(statuses).reduce((a, b) => a + b, 0);
+
+            const container = document.getElementById('queueStatus');
+            container.innerHTML = `
+                <div class="flex items-center justify-between p-3 bg-green-500/10 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
+                        <span class="text-white">Completed</span>
+                    </div>
+                    <span class="text-green-400 font-semibold">${statuses.completed}</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-blue-500/10 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="w-3 h-3 bg-blue-500 rounded-full mr-3"></div>
+                        <span class="text-white">Ready for Pickup</span>
+                    </div>
+                    <span class="text-blue-400 font-semibold">${statuses.ready}</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-yellow-500/10 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="w-3 h-3 bg-yellow-500 rounded-full mr-3"></div>
+                        <span class="text-white">Pending</span>
+                    </div>
+                    <span class="text-yellow-400 font-semibold">${statuses.pending}</span>
+                </div>
+                <div class="mt-4 pt-4 border-t border-white/20">
+                    <div class="flex justify-between text-white">
+                        <span>Total Today</span>
+                        <span class="font-bold">${total}</span>
+                    </div>
+                    <div class="w-full bg-white/10 rounded-full h-2 mt-2">
+                        <div class="flex h-2 rounded-full overflow-hidden">
+                            <div class="bg-green-500" style="width: ${(statuses.completed / total) * 100}%"></div>
+                            <div class="bg-blue-500" style="width: ${(statuses.ready / total) * 100}%"></div>
+                            <div class="bg-yellow-500" style="width: ${(statuses.pending / total) * 100}%"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Populate refills table
+        function populateTable(filter = 'all', search = '') {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            let filtered = allRefills.filter(r => r.timestamp >= today);
+
+            if (filter !== 'all') {
+                filtered = filtered.filter(r => r.status === filter);
+            }
+
+            if (search) {
+                const searchLower = search.toLowerCase();
+                filtered = filtered.filter(r =>
+                    r.patientId.toLowerCase().includes(searchLower) ||
+                    r.medication.toLowerCase().includes(searchLower)
+                );
+            }
+
+            const tbody = document.getElementById('refillsTableBody');
+            tbody.innerHTML = filtered.slice(0, 20).map(r => `
+                <tr class="border-b border-white/10 hover:bg-white/5">
+                    <td class="py-3 font-mono">${r.id}</td>
+                    <td class="py-3">${r.patientId}</td>
+                    <td class="py-3">${r.medication}</td>
+                    <td class="py-3">${r.quantity}</td>
+                    <td class="py-3">${r.timestamp.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td class="py-3">
+                        <span class="px-2 py-1 rounded-full text-xs ${statusColors[r.status]}">
+                            ${r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+                        </span>
+                    </td>
+                    <td class="py-3">${r.waitTime} min</td>
+                </tr>
+            `).join('');
+        }
+
+        // Generate insights
+        function generateInsights() {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const todayRefills = allRefills.filter(r => r.timestamp >= today);
+
+            const insights = [];
+
+            // Peak hour insight
+            const hourCounts = {};
+            todayRefills.forEach(r => {
+                const hour = r.timestamp.getHours();
+                hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+            });
+
+            let peakHour = 0;
+            let peakCount = 0;
+            Object.entries(hourCounts).forEach(([hour, count]) => {
+                if (count > peakCount) {
+                    peakCount = count;
+                    peakHour = parseInt(hour);
+                }
+            });
+
+            insights.push({
+                icon: '⏰',
+                title: 'Peak Traffic Alert',
+                description: `Highest activity at ${peakHour}:00 with ${peakCount} refills. Consider additional staff during ${peakHour - 1}:00 - ${peakHour + 1}:00.`,
+                color: 'blue'
+            });
+
+            // Category insight
+            const categoryCounts = {};
+            todayRefills.forEach(r => {
+                categoryCounts[r.category] = (categoryCounts[r.category] || 0) + 1;
+            });
+
+            const topCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0];
+            if (topCategory) {
+                insights.push({
+                    icon: '💊',
+                    title: 'Top Category',
+                    description: `${topCategory[0]} medications account for ${Math.round((topCategory[1] / todayRefills.length) * 100)}% of today's refills.`,
+                    color: 'green'
+                });
+            }
+
+            // Wait time insight
+            const avgWait = todayRefills.reduce((sum, r) => sum + r.waitTime, 0) / todayRefills.length;
+            const waitInsight = avgWait < 10 ? 'excellent' : avgWait < 15 ? 'good' : 'needs improvement';
+            insights.push({
+                icon: '⌛',
+                title: 'Wait Time Analysis',
+                description: `Average wait time is ${Math.round(avgWait)} minutes (${waitInsight}). ${avgWait > 15 ? 'Consider opening additional service windows.' : 'Drive-through efficiency is optimal.'}`,
+                color: avgWait < 15 ? 'green' : 'yellow'
+            });
+
+            const container = document.getElementById('insightsContainer');
+            container.innerHTML = insights.map(insight => `
+                <div class="bg-${insight.color}-500/10 rounded-lg p-4 border border-${insight.color}-500/20">
+                    <div class="flex items-start">
+                        <span class="text-2xl mr-3">${insight.icon}</span>
+                        <div>
+                            <h4 class="text-white font-medium">${insight.title}</h4>
+                            <p class="text-white/70 text-sm mt-1">${insight.description}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Refresh data
+        function refreshData() {
+            allRefills = generateMockData();
+            calculateStats();
+            populateTopMedications();
+            populateQueueStatus();
+            populateTable(document.getElementById('filterStatus').value, document.getElementById('searchInput').value);
+            generateInsights();
+        }
+
+        // Event listeners
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            populateTable(document.getElementById('filterStatus').value, e.target.value);
+        });
+
+        document.getElementById('filterStatus').addEventListener('change', (e) => {
+            populateTable(e.target.value, document.getElementById('searchInput').value);
+        });
+
+        // Initialize
+        function init() {
+            updateDateTime();
+            setInterval(updateDateTime, 60000);
+
+            calculateStats();
+            createDailyTrendChart();
+            createHourlyChart();
+            createCategoryChart();
+            populateTopMedications();
+            populateQueueStatus();
+            populateTable();
+            generateInsights();
+        }
+
+        init();
+    </script>
+</body>
+</html>
